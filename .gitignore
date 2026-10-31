@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+
+# NI-derived circuit data and parts stay on this machine; never publish them.
+parts/
+*.ms14
+*.xml
+
+# Private working files: plan notes, early experiments, and images of real circuits.
+PLAN.md
+research/
+output/
+.claude/
