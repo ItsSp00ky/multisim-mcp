@@ -1,6 +1,6 @@
 # multisim-mcp
 
-An [MCP](https://modelcontextprotocol.io) server that lets an AI agent drive NI Multisim 14.0: run real simulations,
+An [MCP](https://modelcontextprotocol.io) server that lets an AI agent drive NI Multisim 14: run real simulations,
 generate real schematics, and capture real Tektronix scope screens. It was built to automate the simulation part of
 university lab reports.
 
@@ -10,7 +10,8 @@ You need your own licensed copy of Multisim. Not to be confused with the separat
 
 ## Requirements
 
-- Windows with WSL2, and Multisim 14.0 in its default location
+- Windows with WSL2, and Multisim 14.x in its default location. The newest installed version is used; set
+  `MCP_MULTISIM_VERSION` (for example `14.0`) to choose another
 - [`uv`](https://docs.astral.sh/uv/) inside WSL
 
 No Windows Python is needed, which helps because Smart App Control blocks unsigned executables.
@@ -81,7 +82,7 @@ connector as `dc_reference` to use supplies with `volts`.
 
 ## Limits
 
-- Targets 14.0 only. Files saved by 14.3 have opened fine in testing.
+- Developed on 14.0, and used with 14.3. The 14.3 samples have no 74LS386, so add one with `add_part`.
 - `capture_scope` needs an unlocked desktop, and works with the Tektronix scope only.
 - Values can be set on R, C, L, DC reference connectors, and DC, AC and clock sources. Anything else keeps the values of
   the part it was copied from.

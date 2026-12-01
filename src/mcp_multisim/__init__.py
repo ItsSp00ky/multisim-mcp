@@ -1,1 +1,1 @@
-"""Drive NI Multisim 14.0 from WSL over MCP."""
+"""Drive NI Multisim 14 from WSL over MCP."""

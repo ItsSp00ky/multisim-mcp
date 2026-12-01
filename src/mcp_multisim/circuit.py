@@ -14,6 +14,8 @@ VALUE_RE = re.compile(r"^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?\s*[A-Za-z]*$")
 SUFFIX = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12}
 VALUE_INDEX = {"RESISTOR": 1, "CAPACITOR": 1, "INDUCTOR": 1}
 REFERENCE_VALUE_INDEX = 2
+# Rated parts keep a tolerance and a rating in the same list, so their value sits further along.
+RATED_VALUE_INDEX = {"RESISTOR_RATED": 3, "CAPACITOR_RATED": 3, "INDUCTOR_RATED": 3, "POTENTIOMETER_RATED": 7}
 # Named settings on signal sources, addressed as V1.frequency.
 SOURCE_PARAMETERS = {
     "DC_POWER": {"voltage": 1},
@@ -71,6 +73,7 @@ class Part:
     family: str = ""
     name: str = ""
     value: str | None = None
+    settings: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -106,6 +109,8 @@ def _value_index(family: str, name: str) -> int | None:
     """Where a part keeps its value: R, C and L in slot 1, DC reference connectors such as V_REF4 in slot 2."""
     if family in VALUE_INDEX:
         return VALUE_INDEX[family]
+    if name in RATED_VALUE_INDEX:
+        return RATED_VALUE_INDEX[name]
     return REFERENCE_VALUE_INDEX if name.startswith("V_REF") else None
 
 
@@ -125,8 +130,27 @@ def _part(ref: str, block: str) -> Part:
     params = _parameters(_param_list(block))
     index = _value_index(family, name)
     value = params[index] if index is not None and index < len(params) else None
+    settings = _settings(name, block, params)
+    if name in ("VCC", "VEE") and family == "POWER_SOURCES" and value is None and params:
+        value = params[0]
     kind = "supply" if family == "POWER_SOURCES" else "passive" if family in VALUE_INDEX else "device"
-    return Part(ref, kind, family, name, value)
+    return Part(ref, kind, family, name, value, settings)
+
+
+def _settings(name: str, block: str, params: list[str]) -> dict:
+    """Settings that are not a single value: source levels, a pot's wiper position, a PWL source's data."""
+    if name in SOURCE_PARAMETERS:
+        return {k: params[i] for k, i in SOURCE_PARAMETERS[name].items() if i < len(params)}
+    if name == "POTENTIOMETER_RATED":
+        # Saved as "<wiper ohms>;<percent>;". Pin 2 is the wiper.
+        m = re.search(r'&amp;ASC(\d+(?:\.\d+)?);(\d+(?:\.\d+)?);"', block)
+        return {"wiper_percent": float(m.group(2))} if m else {}
+    if name == "PIECEWISE_LINEAR_VOLTAGE":
+        # The source reads a file when one is named; otherwise it uses the table stored in the circuit.
+        files = [decode_text(v) for v in re.findall(r'Value="([^"]*)"', re.sub(r"<parameters>.*?</parameters>", "", _param_list(block), flags=re.S))]
+        named = next((f for f in files if re.match(r"[A-Za-z]:\\", f)), None)
+        return {"file": named, "points": None} if named else {"file": None, "points": len(params) // 2}
+    return {}
 
 
 def summarize(xml: str) -> Summary:
@@ -174,7 +198,8 @@ def set_value(xml: str, ref: str, value: str) -> str:
                 raise CircuitError(f"{ref} ({part.name}) has no setting {setting!r}. Known: {SOURCE_PARAMETERS.get(part.name, {})}")
         else:
             index = _value_index(part.family, part.name)
-        if index is None:
+        # A pot also stores its wiper in ohms, which would no longer match a new total.
+        if index is None or part.name == "POTENTIOMETER_RATED":
             raise CircuitError(f"Setting a value on {ref} ({part.family} {part.name}) is not supported")
         lo = xml.index("<CiaParamList", start)
         hi = xml.index("</CiaParamList>", lo)

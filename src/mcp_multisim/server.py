@@ -1,4 +1,4 @@
-"""MCP tools for NI Multisim 14.0. Runs in WSL and reaches Multisim through PowerShell workers."""
+"""MCP tools for NI Multisim 14. Runs in WSL and reaches Multisim through PowerShell workers."""
 
 import shutil
 from pathlib import Path
@@ -13,7 +13,7 @@ SIM_WAIT_SECONDS = 180.0
 mcp = MCPServer(
     "multisim",
     instructions=(
-        "Drives NI Multisim 14.0 on this machine. Source circuits are never edited: prepare_copy writes copies. "
+        "Drives NI Multisim 14 on this machine. Source circuits are never edited: prepare_copy writes copies. "
         "API simulation needs probes, so call prepare_copy with probes before simulate."
     ),
 )

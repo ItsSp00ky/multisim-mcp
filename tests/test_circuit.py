@@ -4,7 +4,7 @@ import re
 import pytest
 
 from circuits import VCO
-from mcp_multisim import analysis, circuit, codec, parts
+from mcp_multisim import analysis, circuit, codec, parts, windows
 
 RLC = parts.SKELETON
 needs_files = pytest.mark.skipif(not (VCO.exists() and RLC.exists()), reason="circuit files are not available")
@@ -119,3 +119,48 @@ def test_source_settings_are_addressed_by_name():
     assert params[5] == "1k" and params[1] == "3"
     with pytest.raises(circuit.CircuitError, match="no setting"):
         circuit.set_value(codec.read_xml(RLC), "V2.colour", "1")
+
+
+def _component(ref, family, name, parameters, extra="", strings=""):
+    items = "".join(f'<Item Value="&amp;ASC{v}"/>' for v in parameters)
+    doubles = "".join(f'<Item Value="{i}."/>' for i, _ in enumerate(parameters))
+    return (
+        f'<CiComponent Class="CiComponent" LocalName="&amp;ASC{ref}"><Item Value="&amp;ASC{family}"/><Item Value="&amp;ASC{name}"/>{extra}'
+        f"<CiaParamList><doubles>{doubles}</doubles><strings>{strings}</strings><parameters>{items}</parameters></CiaParamList></CiComponent>"
+    )
+
+
+def test_rated_parts_report_their_value_and_can_be_set():
+    xml = _component("R3", "RATED_VIRTUAL", "RESISTOR_RATED", ["0", "5", "0", "100k", "0", "0.25"])
+    assert circuit.summarize(xml).parts[0].value == "100k"
+    changed = circuit.set_value(xml, "R3", "4.7k")
+    assert circuit.summarize(changed).parts[0].value == "4.7k"
+    assert '<Item Value="4700"/>' in changed
+
+
+def test_potentiometer_reports_wiper_and_refuses_a_new_value():
+    xml = _component("R2", "RATED_VIRTUAL", "POTENTIOMETER_RATED", ["0", "Param", "0", "5", "0", "5", "0", "10k", "0", "1"], '<Item Value="&amp;ASC5000.000000;50.000000;"/>')
+    part = circuit.summarize(xml).parts[0]
+    assert part.value == "10k" and part.settings == {"wiper_percent": 50.0}
+    with pytest.raises(circuit.CircuitError):
+        circuit.set_value(xml, "R2", "100k")
+
+
+def test_pwl_source_reports_its_data_file():
+    strings = '<Item Value="&amp;ASCC:\\data\\ecg.txt"/>'
+    xml = _component("V4", "SIGNAL_VOLTAGE_SOURCES", "PIECEWISE_LINEAR_VOLTAGE", ["0"] * 6, strings=strings)
+    assert circuit.summarize(xml).parts[0].settings["file"] == "C:\\data\\ecg.txt"
+
+
+def test_version_setting_wins_over_detection(monkeypatch):
+    monkeypatch.setenv("MCP_MULTISIM_VERSION", "14.0")
+    assert windows.suite_version() == "14.0" and "Suite 14.0" in windows.multisim_exe()
+
+
+def test_newest_installed_version_is_detected(monkeypatch, tmp_path):
+    monkeypatch.delenv("MCP_MULTISIM_VERSION", raising=False)
+    for version in ("14.0", "14.3", "9.0"):
+        (tmp_path / f"Circuit Design Suite {version}").mkdir()
+        (tmp_path / f"Circuit Design Suite {version}" / "multisim.exe").touch()
+    monkeypatch.setattr(windows, "SUITES", tmp_path)
+    assert windows.suite_version() == "14.3"

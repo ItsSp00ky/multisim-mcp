@@ -1,6 +1,6 @@
 # multisim-mcp
 
-MCP server that drives NI Multisim 14.0 from WSL. See `README.md` for the tools and spec format.
+MCP server that drives NI Multisim 14 from WSL. See `README.md` for the tools and spec format.
 
 ## Commands
 

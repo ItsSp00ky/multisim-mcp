@@ -40,13 +40,12 @@ public static class Win {
   }
 }
 '@
-$exe = 'C:\Program Files (x86)\National Instruments\Circuit Design Suite 14.0\multisim.exe'
 $script:pid_ = [uint32]0
 function Dispatch($q) {
   switch ($q.op) {
     'launch' {
       if (@(Get-Process multisim -ErrorAction SilentlyContinue).Count) { throw 'Multisim is already open. Close it first: a file launch would join that window.' }
-      [void](Start-Process $exe -ArgumentList ('"' + $q.path + '"') -PassThru)
+      [void](Start-Process $q.exe -ArgumentList ('"' + $q.path + '"') -PassThru)
       $w = [Diagnostics.Stopwatch]::StartNew()
       while ($w.Elapsed.TotalSeconds -lt 15 -and -not $script:pid_) { $n = @(Get-Process multisim -ErrorAction SilentlyContinue); if ($n.Count) { $script:pid_ = [uint32]$n[0].Id } else { [Threading.Thread]::Sleep(200) } }
       if (-not $script:pid_) { throw 'Multisim did not start' }

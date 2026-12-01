@@ -12,7 +12,7 @@ from pathlib import Path
 from . import builder, circuit, codec, windows
 
 HOME = Path(os.environ.get("MCP_MULTISIM_HOME", Path.home() / ".local/share/mcp_multisim"))
-SAMPLES = Path(os.environ.get("MCP_MULTISIM_SAMPLES", "/mnt/c/Users/Public/Documents/National Instruments/Circuit Design Suite 14.0/samples"))
+SAMPLES = Path(os.environ.get("MCP_MULTISIM_SAMPLES", f"/mnt/c/Users/Public/Documents/National Instruments/Circuit Design Suite {windows.suite_version()}/samples"))
 SKELETON = SAMPLES / "LabVIEW Multisim API Toolkit/RLC Values/RLC Values.ms14"
 
 # Default parts, from the sample circuits every Multisim install has: key: (sample, reference, which occurrence).
@@ -35,6 +35,9 @@ SEED = {
     "tektronix": (PWM, "XSC1", 0),
 }
 
+# Where 14.3 moved a sample. It has no sample with a 74LS386; register one with add_part.
+SEED_14_3 = {"7474": ("QuizShowProject/QuizShowVariants.ms14", "U1", 0)}
+
 
 def _catalogue_path() -> Path:
     return HOME / "catalogue.json"
@@ -45,7 +48,8 @@ def load_catalogue() -> dict:
     path = _catalogue_path()
     catalogue = json.loads(path.read_text()) if path.exists() else {}
     added = False
-    for key, (sample, ref, occurrence) in SEED.items():
+    for key, entry in SEED.items():
+        sample, ref, occurrence = next((e for e in (entry, SEED_14_3.get(key)) if e and (SAMPLES / e[0]).exists()), entry)
         source = SAMPLES / sample
         if key not in catalogue and source.exists():
             catalogue[key] = {"source": _keep_copy(source), "ref": ref, "occurrence": occurrence}

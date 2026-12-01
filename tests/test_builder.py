@@ -80,7 +80,8 @@ def test_default_parts_load_from_the_samples_and_keep_existing_entries(tmp_path,
     monkeypatch.setattr(parts, "HOME", tmp_path)
     parts.save_catalogue({"resistor": {"source": str(parts.SKELETON), "ref": "R2", "occurrence": 0}})
     library = parts.load_library()
-    assert set(parts.SEED) <= set(library)
+    expected = {k for k, e in parts.SEED.items() if (parts.SAMPLES / e[0]).exists()} | set(parts.SEED_14_3)
+    assert expected <= set(library)
     assert parts.load_catalogue()["resistor"]["ref"] == "R2"
     assert {"IN+", "IN-", "OUT"} <= set(library["741"].pins)
     assert {"1D", "1CLK", "1Q"} <= set(library["7474"].pins)

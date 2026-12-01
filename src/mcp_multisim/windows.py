@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import queue
 import re
 import shutil
@@ -17,12 +18,25 @@ PS32 = "/mnt/c/WINDOWS/SysWOW64/WindowsPowerShell/v1.0/powershell.exe"
 PS64 = "/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe"
 CMD = "/mnt/c/WINDOWS/system32/cmd.exe"
 TASKLIST = "/mnt/c/WINDOWS/system32/tasklist.exe"
-MULTISIM_EXE = r"C:\Program Files (x86)\National Instruments\Circuit Design Suite 14.0\multisim.exe"
+SUITES = Path("/mnt/c/Program Files (x86)/National Instruments")
 MAX_ENCODED_COMMAND = 32000
 
 
 class MultisimError(RuntimeError):
     """Multisim or one of its workers reported a failure."""
+
+
+def suite_version() -> str:
+    """The Circuit Design Suite version to drive: MCP_MULTISIM_VERSION if set, otherwise the newest one installed."""
+    chosen = os.environ.get("MCP_MULTISIM_VERSION")
+    if chosen:
+        return chosen
+    found = [m.group(1) for p in SUITES.glob("Circuit Design Suite */multisim.exe") if (m := re.search(r"Suite (\d+\.\d+)$", p.parent.name))]
+    return max(found, key=lambda v: [int(n) for n in v.split(".")], default="14.0")
+
+
+def multisim_exe() -> str:
+    return rf"C:\Program Files (x86)\National Instruments\Circuit Design Suite {suite_version()}\multisim.exe"
 
 
 def to_windows(path: str | Path) -> str:
@@ -219,7 +233,7 @@ class WindowSession(WorkerSession):
         self.instance_pid = None
 
     def launch(self, path: str | Path, title: str):
-        self.instance_pid = int(self.call("launch", timeout=self.startup_timeout, path=to_windows(path), title=title)["pid"])
+        self.instance_pid = int(self.call("launch", timeout=self.startup_timeout, exe=multisim_exe(), path=to_windows(path), title=title)["pid"])
 
     def tracked_pids(self):
         return [self.instance_pid] if self.instance_pid else []
